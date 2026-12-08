@@ -475,7 +475,7 @@
       <div class="ng-frame"></div>
       <div>
         <h1>TIẾNG ANH CB1 — <span>SONG NGỮ U1–U4</span></h1>
-        <small>Giải thích chi tiết • Dịch từng câu • MP3 Thầy + 2 Giọng AI Nam/Nữ</small>
+        <small>v5 • Giải thích & Dịch từng câu • MP3 Thầy + 2 Giọng AI Nam/Nữ</small>
       </div>
     </div>
     <div class="hdr-stats">
@@ -543,7 +543,7 @@
     </div>
     <div class="mt-14 row-between">
       <button class="btn btn-outline btn-sm" onclick="testDualVoices()">🔊 Thử 2 giọng Nam–Nữ</button>
-      <button class="btn btn-danger btn-sm" onclick="resetProgress()">🗑️ Xóa điểm & Kho sai</button>
+      <button class="btn btn-teal btn-sm" onclick="forceRefreshApp()">🔄 Cập nhật bản mới</button><button class="btn btn-danger btn-sm" onclick="resetProgress()">🗑️ Xóa điểm & Kho sai</button>
     </div>
   </div>
 </div>
@@ -2635,9 +2635,30 @@ function closeInstallModal() { document.getElementById('installModal').classList
   }
 })();
 
+function forceRefreshApp() {
+  showToast('🔄 Đang xóa cache cũ và tải bản mới nhất...');
+  const tasks = [];
+  if ('caches' in window) {
+    tasks.push(caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))));
+  }
+  if ('serviceWorker' in navigator) {
+    tasks.push(navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))));
+  }
+  Promise.all(tasks).finally(() => {
+    const base = window.location.href.split('?')[0];
+    window.location.replace(base + '?v=' + Date.now());
+  });
+}
+
 if ('serviceWorker' in navigator) {
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!swReloaded) { swReloaded = true; window.location.reload(); }
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => { if (reg && reg.update) reg.update(); })
+      .catch(() => {});
   });
 }
 

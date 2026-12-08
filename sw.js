@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tacb1-life-u14-songngu-v4';
+const CACHE_NAME = 'tacb1-life-u14-songngu-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,8 +8,9 @@ const CORE_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
   );
 });
 
@@ -28,6 +29,25 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(req));
     return;
   }
+
+  const url = new URL(req.url);
+  const isHtml = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+
+  // NETWORK-FIRST for HTML so GitHub Pages updates appear immediately on reload
+  if (isHtml) {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' }).then((res) => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first for static assets (icons, mp3)
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
@@ -37,7 +57,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }
         return res;
-      }).catch(() => caches.match('./index.html'));
+      });
     })
   );
 });
